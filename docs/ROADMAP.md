@@ -1,6 +1,6 @@
 # REAPER Time Capsule — egységes fejlesztési és kiadási terv
 
-Frissítve: **2026-10-14**. Ellenőrzött main a 1.0.0 kiadáskor: `c495a66b9059f561951ef09fdd880a6bbdb64309`.
+Frissítve: **2026-12-27**. Ellenőrzött main a 1.0.0 kiadáskor: `c495a66b9059f561951ef09fdd880a6bbdb64309`.
 Ez az egyetlen végrehajtási terv. A [release readiness](RELEASE_READINESS.md)
 a megvalósított garanciák technikai háttéranyaga; a
 [korábbi audit](AUDIT_REVIEW_2026-10-11.md) történeti bizonyíték, nem párhuzamos feladatlista.
@@ -149,6 +149,50 @@ Linux desktop-csomag külön későbbi munka; Linux jelenleg source-only.
 
 A 4. lépés fejlesztése folytatható a kézi/platformpróbák mellett. A nyitott
 tétel csak bizonyítékkal lezárható; egy korlát dokumentálása nem funkciómegvalósítás.
+
+### A 4. lépés javítási sorrendje a #83 utáni audit alapján
+
+A 2026-12-27-i statikus áttekintés alapja a [7abc047](https://github.com/RobCZart82/REAPER-TimeCapsule/commit/7abc047).
+Mind a hat észrevétel **nyitott**, a célzott reprodukció állapota **NOT RUN**.
+Minden pontnál először szintetikus mintán rögzítsük a hibát és egy helyes
+ellenpéldát. A javítás PR-jében szerepeljen a regressziós teszt és az eredmény.
+Ha a hiba nem igazolható, dokumentáljuk a vizsgált esetet és a döntést.
+
+1. [ ] **P1 · A helyreállítócsomag védelme** (`config_apply.py`).
+   A rollback írás előtt utasítsa el a csomagon belüli célokat. Ellenőrizzük
+   a feloldott útvonalat és a fájlazonosságot is. Az `applied.ini` téves
+   kiválasztása után minden csomagfájl maradjon bájtpontosan változatlan.
+   A valódi tesztcél visszaállítása ezután is sikerüljön, ismétlése ne írjon.
+2. [ ] **P1 · Pontos INI-kulcsok és értékmegőrzés** (`config_migration.py`, `config_apply.py`).
+   A preview, staging és apply ugyanazzal az ASCII-szabállyal azonosítsa
+   a jóváhagyott kulcsokat. A `peakſedges` (U+017F) maradjon kézi ellenőrzésre,
+   a `peaksedges` továbbra is legyen felismerhető. Csak az ellenőrzött számérték
+   változhat. U+2028 és U+00A0 mellett vizsgáljuk a megőrzést és a bájtpontos rollbacket.
+3. [ ] **P2 · Egységes ZIP-ellenőrzés** (`core.py`).
+   A Verify, Preview és Restore közös sémaellenőrzése kezelje az `omitted`
+   listát, a bejegyzések `policy` mezőjét és a `created_utc` értéket.
+   Hiányzó vagy hibás típusú adatnál mindhárom művelet kövesse ugyanazt
+   a verziószabályt. A hibát érthetően jelezze, a támogatott régi ZIP-ek maradjanak olvashatók.
+4. [ ] **P2 · Hibás MIDI-azonosítók** (`midi_validation.py`).
+   Számkonverzió előtt korlátozzuk a szekció- és parancsazonosítók hosszát.
+   Túl hosszú mezőnél a jelentés jelölje a hibás sort és a részleges leltárt.
+   A többi érvényes bejegyzés feldolgozása és a mentés folytatódjon.
+5. [ ] **P2 · Toolbar-ikonok a mentési jelentésben** (`inventory.py`, `toolbar_icons.py`).
+   A mentéskor az archivált útvonal és méret alapján ellenőrizzük a PNG jelenlétét.
+   Az élő vizsgálat tartsa meg a fájl- és linkellenőrzést. Azonos mintán
+   vessük össze a Scan és a Backup jelentését ép, üres, hiányzó és linkelt ikonnal.
+   A mentett, nem üres ikonra ne érkezzen téves olvasási hiba.
+6. [ ] **P2 · ReaPack-verzió minősítése** (`reapack_profile.py`).
+   Külön kezeljük a hiányzó, hibás, támogatott és nem támogatott verziót.
+   Értelmezhetetlen verziónál az egyébként ép profil is kapjon `partial`
+   állapotot és figyelmeztetést. Mind a négy esethez rögzítsük az elvárt eredményt.
+7. [ ] **Regressziós ellenőrzés.** Futtassuk a teljes tesztkészletet macOS,
+   Windows és Linux alatt. Pontonként kapcsoljuk ide a PR-t és a CI eredményét.
+   Csak sikeres kötelező ellenőrzések után olvasszunk a main ágba.
+8. [ ] **Integrált tesztbuild.** Az egyesített main ágból készült macOS- és
+   Windows-csomagon ismételjük meg az 1–2. kiadási kapu próbáit, valamint az
+   apply → rollback folyamatot eldobható profilon. Rögzítsük a commitot,
+   csomagazonosítót és a kézi eredményeket. A publikálás külön döntés.
 
 ## A dokumentáció frissítési szabálya
 
