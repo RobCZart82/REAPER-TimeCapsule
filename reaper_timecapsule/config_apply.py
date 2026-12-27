@@ -10,7 +10,7 @@ import stat
 import tempfile
 from pathlib import Path
 
-from .config_migration import MAX_BYTES, _read
+from .config_migration import MAX_BYTES, _read, _ini_name
 from .config_staging import _destination, _digest, _json, _load_staging, _unique_object
 
 
@@ -59,17 +59,17 @@ def _render(raw, selections):
     section, found, output = '', set(), []
     bom = b'\xef\xbb\xbf' if raw.startswith(b'\xef\xbb\xbf') else b''
     for line in re.findall(r'[^\r\n]*(?:\r\n|\r|\n|$)', raw.decode('utf-8-sig')):
-        content = line.strip()
+        content = line.strip(" \t\r\n")
         if content.startswith('[') and content.endswith(']'):
-            section = content[1:-1].strip().casefold()
+            section = _ini_name(content[1:-1])
         elif '=' in content and not content.startswith((';', '#')):
-            key = content.split('=', 1)[0].strip().casefold()
+            key = _ini_name(content.split('=', 1)[0])
             identity = section, key
             if identity in edits:
                 row = edits[identity]
-                if content.split('=', 1)[1].strip() != row['target_value']:
+                if content.split('=', 1)[1].strip(" \t") != row['target_value']:
                     raise ValueError('Selected target preference conflicts with staged baseline')
-                match = re.fullmatch(r'([^=]+=\s*)[^\r\n]*?([ \t]*)(\r\n|\n|\r)?', line)
+                match = re.fullmatch(r'([^=]+=[ \t]*)[0-9]+([ \t]*)(\r\n|\n|\r)?', line)
                 if not match:
                     raise ValueError('Cannot preserve target preference formatting')
                 line = match[1] + row['source_value'] + match[2] + (match[3] or '')
@@ -170,6 +170,8 @@ def rollback_preferences(recovery, target, *, opt_in=False, reaper_closed=False)
     _consent(opt_in, reaper_closed)
     original, applied = _load_recovery(recovery)
     target = _regular(target)
+    if any(parent.samefile(recovery) for parent in target.parents):
+        raise ValueError('Rollback target must be outside the recovery bundle')
     current = _bytes(target)
     if current == original:
         return dict(restored=True, already_original=True)
