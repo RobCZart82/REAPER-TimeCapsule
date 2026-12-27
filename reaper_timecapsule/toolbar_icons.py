@@ -14,7 +14,7 @@ MIDI_TOOLBAR = re.compile(r'(?:floating midi toolbar [1-9][0-9]*|midi piano roll
 BINDING = re.compile(r'(item|icon)_([0-9]+)\s*=\s*(.*)', re.I)
 
 
-def audit_toolbar_icons(source, menus, saved, *, control=None):
+def audit_toolbar_icons(source, menus, saved, *, control=None, archived_sizes=None):
     findings, count, bindings, available = [], 0, 0, 0
     def issue(file, section, index, reason, icon=None):
         nonlocal count
@@ -76,9 +76,12 @@ def audit_toolbar_icons(source, menus, saved, *, control=None):
                     issue(filename, name, index, 'not-in-backup-or-provided-by-installation', icon)
                     continue
                 try:
-                    path = trusted_resource_file(source, relative)
+                    if archived_sizes is None:
+                        size = trusted_resource_file(source, relative).stat().st_size
+                    else:
+                        size = archived_sizes.get(relative, 0)
                     # Presence only; never decode or execute an image/plugin.
-                    if path.stat().st_size == 0:
+                    if not size:
                         raise ValueError('empty icon')
                     available += 1
                 except (ValueError, OSError):

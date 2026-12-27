@@ -71,7 +71,7 @@ def export_preferences(source, target, archive, *, selections, source_version=No
     chosen = []
     seen = set()
     for choice in selections:
-        parts = choice.casefold().split('/')
+        parts = choice.lower().split('/') if choice.isascii() else []
         if len(parts) != 2:
             raise ValueError('Select an exact section/key identity')
         identity = tuple(parts)

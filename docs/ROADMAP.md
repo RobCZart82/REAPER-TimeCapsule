@@ -153,10 +153,13 @@ tétel csak bizonyítékkal lezárható; egy korlát dokumentálása nem funkci�
 ### A 4. lépés javítási sorrendje a #83 utáni audit alapján
 
 A 2026-12-27-i statikus áttekintés alapja a [7abc047](https://github.com/RobCZart82/REAPER-TimeCapsule/commit/7abc047).
-Mind a hat észrevétel **nyitott**, a célzott reprodukció állapota **NOT RUN**.
-Minden pontnál először szintetikus mintán rögzítsük a hibát és egy helyes
-ellenpéldát. A javítás PR-jében szerepeljen a regressziós teszt és az eredmény.
-Ha a hiba nem igazolható, dokumentáljuk a vizsgált esetet és a döntést.
+Mind a hat hibát reprodukáltuk szintetikus adatokkal a javítás előtt.
+A javítások helyi ellenőrzése macOS-en, Python 3.12 alatt 262 sikeres és
+3 kihagyott teszttel zárult. A többplatformos CI és a csomagolt kézi próba
+külön követendő. A 2-es ZIP-séma hiányzó jelentésmezőinél az előnézet üres
+kihagyási összesítést és ismeretlen időpontot ad. A hibás típusokat elutasítjuk.
+A regressziós esetek a `tests/test_config_apply.py` és a
+`tests/test_audit_inventory.py` fájlban találhatók.
 
 1. [ ] **P1 · A helyreállítócsomag védelme** (`config_apply.py`).
    A rollback írás előtt utasítsa el a csomagon belüli célokat. Ellenőrizzük

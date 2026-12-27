@@ -12,6 +12,11 @@ BLOCKED = re.compile(
     r'linux|win32|win64|macos|osx|hardware', re.I)
 
 
+def _ini_name(name):
+    name = name.strip(" \t")
+    return name.lower() if name.isascii() else name
+
+
 def _read(path, *, with_digest=False, with_provenance=False):
     path = Path(path)
     if path.is_symlink() or not path.is_file():
@@ -31,13 +36,13 @@ def _read(path, *, with_digest=False, with_provenance=False):
     entries = {}
     for number, line in enumerate(re.split(r"\r\n|\r|\n", text), 1):
         original = line
-        line = line.strip()
+        line = line.strip(" \t")
         if not line or line.startswith((';', '#')):
             continue
         if original[:1].isspace():
             raise ValueError(f'Indented or continued entry at line {number}')
         if line.startswith('[') and line.endswith(']'):
-            section = line[1:-1].strip().casefold()
+            section = _ini_name(line[1:-1])
             if (not section or section == 'default' or section in sections
                     or any(char in section for char in '[]=\t')):
                 raise ValueError(f'Ambiguous section at line {number}')
@@ -46,11 +51,11 @@ def _read(path, *, with_digest=False, with_provenance=False):
             raise ValueError(f'Malformed section at line {number}')
         elif section is not None and '=' in line:
             key, value = line.split('=', 1)
-            key = key.strip().casefold()
+            key = _ini_name(key)
             identity = (section, key)
             if not key or identity in entries or any(char in key for char in '[]\t'):
                 raise ValueError(f'Ambiguous key at line {number}')
-            entries[identity] = value.strip()
+            entries[identity] = value.strip(" \t")
         else:
             # Never include raw content in an exception (could contain credentials).
             raise ValueError(f'Malformed configuration at line {number}')

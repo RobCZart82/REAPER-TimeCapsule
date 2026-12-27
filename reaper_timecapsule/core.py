@@ -371,7 +371,8 @@ def make_backup(source: Path, destination: Path, *, control=None, native_names=F
                 "source_platform": platform.system(), "source_architecture": platform.machine(),
                 "strategy": "clean-migration", "files": manifest_files,
                 "filename_mode": "native-data" if native_names else "portable",
-                "inventory": build_inventory(snapshot, items, control=control),
+                "inventory": build_inventory(snapshot, items, control=control,
+                                             archived_sizes={f["path"]: f["size"] for f in manifest_files}),
                 "inventory_basis": "archived-resource-bytes",
                 "omitted": [x for x in items if x["policy"] in ("exclude", "regenerate")],
                 "notes": "review items are backed up but never restored into active REAPER resources automatically",
@@ -491,6 +492,19 @@ def _verify_backup(archive: Path, *, control=None) -> dict:
             raise ValueError("Manifest must be an object")
         if manifest.get("format") != FORMAT or manifest.get("schema") not in (SCHEMA, 3):
             raise ValueError("Unsupported archive format or schema")
+        # Minimal schema-2 archives may lack reporting metadata.
+        if manifest["schema"] == 2:
+            manifest.setdefault("omitted", [])
+        omitted = manifest.get("omitted")
+        if not isinstance(omitted, list) or any(
+                not isinstance(row, dict) or row.get("policy") not in ("exclude", "regenerate")
+                for row in omitted):
+            raise ValueError("Invalid omitted file index")
+        created = manifest.get("created_utc")
+        if manifest["schema"] == 2 and "created_utc" not in manifest:
+            manifest["created_utc"] = None
+        elif not isinstance(created, str) or not created.strip():
+            raise ValueError("Invalid snapshot creation time")
         files = manifest.get("files")
         if not isinstance(files, list) or len(files) > MAX_FILES:
             raise ValueError("Invalid file index")
