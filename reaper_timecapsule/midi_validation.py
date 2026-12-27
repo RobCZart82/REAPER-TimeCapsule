@@ -62,14 +62,22 @@ def _text(source: Path, relative: str, problems: list[dict], problem_count: list
         return None
 
 
+MAX_ID_DIGITS = 10
+
+
 def _action_records(text: str, filename: str, problems: list[dict], problem_count: list[int], control=None):
     records = []
     for number, line in enumerate(text.splitlines(), 1):
         checkpoint(control, "Parsing MIDI actions", number, 0)
         stripped = line.strip()
         m = RE_ACTION.match(stripped)
+        script = None if m else RE_SCRIPT_ACTION.match(stripped)
+        section_id = m.group(2) if m else script.group(1) if script else ""
+        if len(section_id) > MAX_ID_DIGITS:
+            _record_problem(problems, problem_count, {"file": filename, "line": number,
+                                                      "problem": "Section ID too long"})
+            continue
         if not m:
-            script = RE_SCRIPT_ACTION.match(stripped)
             if script:
                 section, action_id, script_path = script.groups()
                 key = (int(section), "_" + action_id.lower())
@@ -125,10 +133,10 @@ def _action_cycles(graph, control=None):
     return cycles, count
 
 
-def _menu_records(text: str, filename: str, control=None) -> list[dict]:
+def _menu_records(text: str, filename: str, problems, problem_count, control=None) -> list[dict]:
     entries = []
     section_name = ""
-    for line in text.splitlines():
+    for number, line in enumerate(text.splitlines(), 1):
         checkpoint(control, "Parsing MIDI menus")
         line = line.strip()
         if line.startswith("[") and line.endswith("]"):
@@ -141,6 +149,10 @@ def _menu_records(text: str, filename: str, control=None) -> list[dict]:
         # Action-section 32060 is the MIDI Editor piano roll. Other sections
         # cannot be mapped to 32060 safely without additional context.
         if not (section_name.lower().startswith("midi piano roll") or MIDI_TOOLBAR.fullmatch(section_name)):
+            continue
+        if command.isdecimal() and len(command) > MAX_ID_DIGITS:
+            _record_problem(problems, problem_count, {"file": filename, "line": number,
+                                                      "problem": "Command ID too long"})
             continue
         if command.startswith("_") or command.isdecimal() and int(command) > 0:
             entries.append({"file": filename, "section": 32060, "command": command.lower()})
@@ -168,7 +180,7 @@ def _script_resolution(script_path: str, known_files: set[str]) -> str:
     return "missing-from-backup"
 
 
-def validate_midi_workflow(source: Path, items: list[dict], *, control=None) -> dict:
+def validate_midi_workflow(source: Path, items: list[dict], *, control=None, archived_sizes=None) -> dict:
     """Statically check custom MIDI menus and action registrations.
 
     Only the existence of named files and references is verified. A successful
@@ -213,7 +225,7 @@ def validate_midi_workflow(source: Path, items: list[dict], *, control=None) -> 
         contents = _text(source, filename, problems, problem_count)
         if contents is not None:
             menu_contents.append((filename, contents))
-            references.extend(_menu_records(contents, filename, control))
+            references.extend(_menu_records(contents, filename, problems, problem_count, control))
 
     external = set()
     numeric = set()
@@ -262,7 +274,7 @@ def validate_midi_workflow(source: Path, items: list[dict], *, control=None) -> 
                 else:
                     unverified.add(token)
 
-    icons = audit_toolbar_icons(source, menu_contents, saved, control=control)
+    icons = audit_toolbar_icons(source, menu_contents, saved, control=control, archived_sizes=archived_sizes)
     cycles, cycle_count = _action_cycles(graph, control)
     if cycle_count or any(x["conflicting"] for x in duplicates):
         status = "invalid-action-graph"

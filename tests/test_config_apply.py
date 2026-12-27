@@ -36,6 +36,23 @@ class ApplyTests(unittest.TestCase):
     def rollback(self):
         return rollback_preferences(self.recovery, self.target, opt_in=True, reaper_closed=True)
 
+    def test_bundle_is_never_a_target(self):
+        self.apply()
+        before = {p: p.read_bytes() for p in self.recovery.iterdir()}
+        with self.assertRaises(ValueError):
+            rollback_preferences(self.recovery, self.recovery / 'applied.ini',
+                                 opt_in=True, reaper_closed=True)
+        self.assertEqual(before, {p: p.read_bytes() for p in self.recovery.iterdir()})
+        self.assertFalse(self.rollback()['already_original'])
+        self.assertTrue(self.rollback()['already_original'])
+
+    def test_unicode_not_approved(self):
+        from reaper_timecapsule.config_migration import preview_migration
+        for line in ('peakſedges=1', 'peaksedges=1\u2028', 'peaksedges=1\xa0'):
+            self.source.write_text('[REAPER]\n' + line, encoding='utf8')
+            result = preview_migration(self.source, self.target, source_version='7.84', target_version='7.84')
+            self.assertNotIn('candidate', [r['status'] for r in result['entries']])
+
     def test_exact_full_file_recovery_and_formatting(self):
         self.assertTrue(self.apply()['applied'])
         self.assertEqual(self.target.read_bytes(), self.original.replace(b'tinttcp = 1', b'tinttcp = 0'))
@@ -178,26 +195,3 @@ class ApplyTests(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
-
-
-class AuditRecoveryTests(unittest.TestCase):
-    setUp = ApplyTests.setUp
-    apply = ApplyTests.apply
-    rollback = ApplyTests.rollback
-
-    def test_bundle_is_never_a_target(self):
-        self.apply()
-        before = {p: p.read_bytes() for p in self.recovery.iterdir()}
-        with self.assertRaises(ValueError):
-            rollback_preferences(self.recovery, self.recovery / 'applied.ini',
-                                 opt_in=True, reaper_closed=True)
-        self.assertEqual(before, {p: p.read_bytes() for p in self.recovery.iterdir()})
-        self.assertFalse(self.rollback()['already_original'])
-        self.assertTrue(self.rollback()['already_original'])
-
-    def test_unicode_not_approved(self):
-        from reaper_timecapsule.config_migration import preview_migration
-        for line in ('peakſedges=1', 'peaksedges=1\u2028', 'peaksedges=1\xa0'):
-            self.source.write_text('[REAPER]\n' + line, encoding='utf8')
-            result = preview_migration(self.source, self.target, source_version='7.84', target_version='7.84')
-            self.assertNotIn('candidate', [r['status'] for r in result['entries']])

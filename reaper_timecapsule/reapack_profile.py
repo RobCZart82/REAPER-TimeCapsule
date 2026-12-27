@@ -132,6 +132,8 @@ def parse_profile(config_file: Path) -> dict:
     }
     options = {}
     notes = list(decoding_notes)
+    if raw_version is not None and version is None:
+        notes.append("Invalid ReaPack configuration version")
     for label, (section, key, default) in defaults.items():
         raw_value = config.get(section, key, fallback=None)
         value = _boolean(raw_value, default)
@@ -195,7 +197,7 @@ def parse_profile(config_file: Path) -> dict:
     if missing_or_invalid:
         notes.append(f"{missing_or_invalid} malformed or missing repository record(s)")
     # A recognized profile can contain zero remotes; do not invent defaults.
-    status = "parsed" if not decoding_notes and missing_or_invalid == 0 and all(
+    status = "parsed" if not notes and missing_or_invalid == 0 and all(
         row["value"] is not None for row in options.values()
     ) else "partial"
     return {

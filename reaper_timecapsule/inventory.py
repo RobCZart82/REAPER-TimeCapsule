@@ -61,7 +61,7 @@ def _public_repo_urls(ini_file: Path) -> list[str]:
     return sorted(output)
 
 
-def build_inventory(source: Path, items: list[dict], *, control=None, include_midi=True) -> dict:
+def build_inventory(source: Path, items: list[dict], *, control=None, include_midi=True, archived_sizes=None) -> dict:
     """Inventory strictly from paths plus the configured ReaPack INI file."""
     checkpoint(control, "Inspecting inventory")
     source = Path(source)
@@ -144,7 +144,7 @@ def build_inventory(source: Path, items: list[dict], *, control=None, include_mi
             "custom_actions_saved": "reaper-kb.ini" in portable,
             "custom_toolbar_settings_saved": "reaper-menu.ini" in portable,
             "dependency_resolution": "static-action-and-script-audit",
-            "validation": validate_midi_workflow(source, items, control=control) if include_midi else None,
+            "validation": validate_midi_workflow(source, items, control=control, archived_sizes=archived_sizes) if include_midi else None,
         },
         "sws_settings": sorted(
             x for x in portable if x.lower() in ("s&m.ini", "br.ini", "sws-autocoloricon.ini")
