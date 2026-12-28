@@ -22,16 +22,36 @@ class InventoryAuditTests(unittest.TestCase):
         make_backup(self.source, self.archive)
         return verify_backup(self.archive)['inventory']['midi_workflow']['validation']
 
+    def test_mixed_case_midi_inputs(self):
+        guid = 'a' * 32
+        (self.source / 'Reaper-KB.ini').write_text(f'ACT 1 32060 "{guid}" "Test" 40001')
+        (self.source / 'REAPER-MENU.ini').write_text(f'[MIDI piano roll context]\nitem_0=_{guid} Test')
+        make_backup(self.source, self.archive)
+        for report in (preview(self.source), verify_backup(self.archive)):
+            midi = report['inventory']['midi_workflow']
+            self.assertTrue(midi['custom_actions_saved'])
+            self.assertTrue(midi['custom_toolbar_settings_saved'])
+            self.assertEqual(midi['validation']['resolved_menu_references'], 1)
+
+    def test_extension_count(self):
+        result = self.backup(''.join(f'item_{i}=_EXT_{i} Test\n' for i in range(125)))
+        self.assertEqual(result['issue_counts']['extension_commands'], 125)
+        self.assertEqual(len(result['unverified_extension_commands']), 100)
+        self.assertTrue(result['truncated_issue_details']['extension_commands'])
+
     def test_icons(self):
         icons = self.source / 'Data/toolbar_icons'
         icons.mkdir(parents=True)
-        (icons / 'ok.png').write_bytes(b'present')
+        png = Path('reaper_timecapsule/assets/timecapsule-32.png').read_bytes()
+        (icons / 'ok.png').write_bytes(png)
+        (icons / 'bad.png').write_bytes(png[:32] + bytes([png[32] ^ 1]) + png[33:])
         (icons / 'empty.png').touch()
         menu = ''.join(f'item_{i}=41101 Test\nicon_{i}={name}.png\n'
-                       for i, name in enumerate(('ok', 'empty', 'missing')))
+                       for i, name in enumerate(('ok', 'empty', 'missing', 'bad')))
         report = self.backup(menu)['toolbar_icon_dependencies']
         self.assertEqual(report['saved_icons_available'], 1)
-        self.assertEqual(report['issue_count'], 2)
+        self.assertEqual(report['issue_count'], 3)
+        self.assertIn('invalid-png-header', [i['reason'] for i in report['issues'] if i['button'] == 3])
         self.assertEqual(report, preview(self.source)['inventory']['midi_workflow']['validation']['toolbar_icon_dependencies'])
 
     def test_long_number(self):

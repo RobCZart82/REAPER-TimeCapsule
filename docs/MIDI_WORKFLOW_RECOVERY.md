@@ -1,4 +1,4 @@
-# MIDI Workflow Recovery (v0.4.0-dev)
+# MIDI Workflow Recovery
 
 This module **audits**, but does not install, import, run or silently repair, MIDI
 Editor actions. It is designed for clean operating-system reinstalls, where
@@ -48,7 +48,11 @@ MIDI piano-roll toolbars. Matching `icon_N`/`item_N` entries resolve to saved
 `Data/toolbar_icons/*.png` files without following links. Absent files require
 review because REAPER or the installed theme may supply them. Duplicate/orphan
 bindings and unsafe references are reported, with bounded details and full counts.
-No decoded image or rendered toolbar is claimed by a presence check.
+The audit checks the PNG signature, IHDR length, dimensions and IHDR CRC.
+Backup uses the first 33 bytes copied into the ZIP. Pixel data is not decoded.
+Root menu and keyboard registration filenames are matched case-insensitively.
+`issue_counts.extension_commands` counts distinct unverified extension commands
+even when the detail list is truncated.
 
 `runtime_validation.status` remains `not-performed` in every static audit. Use the
 separate [isolated smoke workflow](REAPER_SMOKE_TEST.md) for a repeatable synthetic

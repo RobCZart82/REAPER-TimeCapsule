@@ -61,7 +61,7 @@ def _public_repo_urls(ini_file: Path) -> list[str]:
     return sorted(output)
 
 
-def build_inventory(source: Path, items: list[dict], *, control=None, include_midi=True, archived_sizes=None) -> dict:
+def build_inventory(source: Path, items: list[dict], *, control=None, include_midi=True, archived_icon_headers=None) -> dict:
     """Inventory strictly from paths plus the configured ReaPack INI file."""
     checkpoint(control, "Inspecting inventory")
     source = Path(source)
@@ -141,10 +141,10 @@ def build_inventory(source: Path, items: list[dict], *, control=None, include_mi
         "midi_workflow": {
             "right_click_menu_files": menu_files,
             "keymap_files": keymap_files,
-            "custom_actions_saved": "reaper-kb.ini" in portable,
-            "custom_toolbar_settings_saved": "reaper-menu.ini" in portable,
+            "custom_actions_saved": any(p.casefold() == "reaper-kb.ini" for p in portable),
+            "custom_toolbar_settings_saved": any(p.casefold() == "reaper-menu.ini" for p in portable),
             "dependency_resolution": "static-action-and-script-audit",
-            "validation": validate_midi_workflow(source, items, control=control, archived_sizes=archived_sizes) if include_midi else None,
+            "validation": validate_midi_workflow(source, items, control=control, archived_icon_headers=archived_icon_headers) if include_midi else None,
         },
         "sws_settings": sorted(
             x for x in portable if x.lower() in ("s&m.ini", "br.ini", "sws-autocoloricon.ini")

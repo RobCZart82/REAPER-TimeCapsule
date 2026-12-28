@@ -159,7 +159,7 @@ def _menu_records(text: str, filename: str, problems, problem_count, control=Non
     return entries
 
 
-def _script_resolution(script_path: str, known_files: set[str]) -> str:
+def _script_resolution(script_path: str, known_files: set[str], folded: set[str]) -> str:
     path = script_path.strip()
     if path.startswith('"') and path.endswith('"'):
         path = path[1:-1]
@@ -174,13 +174,12 @@ def _script_resolution(script_path: str, known_files: set[str]) -> str:
     candidates = (normalized, "Scripts/" + normalized)
     if any(candidate in known_files for candidate in candidates):
         return "saved"
-    folded = {p.casefold() for p in known_files}
     if any(candidate.casefold() in folded for candidate in candidates):
         return "case-mismatch-requires-review"
     return "missing-from-backup"
 
 
-def validate_midi_workflow(source: Path, items: list[dict], *, control=None, archived_sizes=None) -> dict:
+def validate_midi_workflow(source: Path, items: list[dict], *, control=None, archived_icon_headers=None) -> dict:
     """Statically check custom MIDI menus and action registrations.
 
     Only the existence of named files and references is verified. A successful
@@ -199,7 +198,7 @@ def validate_midi_workflow(source: Path, items: list[dict], *, control=None, arc
     keymap_files = sorted(p for p in saved if (
         p.casefold().startswith("keymaps/") and p.casefold().endswith(".reaperkeymap")
     ))
-    action_files = keymap_files + (["reaper-kb.ini"] if "reaper-kb.ini" in saved else [])
+    action_files = keymap_files + sorted(p for p in saved if p.casefold() == "reaper-kb.ini")
 
     definitions: dict[tuple[int, str], dict] = {}
     all_records, duplicates = [], []
@@ -246,12 +245,15 @@ def validate_midi_workflow(source: Path, items: list[dict], *, control=None, arc
     unverified = set()
     script_problems = set()
     checked_scripts = 0
+    folded = None
     graph = {key: set() for key in definitions}
     for (section, command), definition in all_records:
         checkpoint(control, "Checking MIDI registrations")
         if definition["kind"] == "SCR":
             checked_scripts += 1
-            resolution = _script_resolution(definition["tail"], saved)
+            if folded is None:
+                folded = {p.casefold() for p in saved}
+            resolution = _script_resolution(definition["tail"], saved, folded)
             if resolution != "saved":
                 script_problems.add((command, resolution))
         else:
@@ -274,7 +276,8 @@ def validate_midi_workflow(source: Path, items: list[dict], *, control=None, arc
                 else:
                     unverified.add(token)
 
-    icons = audit_toolbar_icons(source, menu_contents, saved, control=control, archived_sizes=archived_sizes)
+    icons = audit_toolbar_icons(source, menu_contents, saved, control=control, archived_icon_headers=archived_icon_headers)
+    extensions = unverified | external
     cycles, cycle_count = _action_cycles(graph, control)
     if cycle_count or any(x["conflicting"] for x in duplicates):
         status = "invalid-action-graph"
@@ -303,6 +306,7 @@ def validate_midi_workflow(source: Path, items: list[dict], *, control=None, arc
         "issue_counts": {"duplicates": len(duplicates), "cycles": cycle_count,
                          "unverified_numeric": len(numeric), "missing": len(missing),
                          "script_issues": len(script_problems),
+                         "extension_commands": len(extensions),
                          "parse_problems": problem_count[0]},
         "issue_detail_limit": MAX_ISSUES,
         "truncated_issue_details": {
@@ -311,14 +315,14 @@ def validate_midi_workflow(source: Path, items: list[dict], *, control=None, arc
             "unverified_numeric": len(numeric) > MAX_ISSUES,
             "missing": len(missing) > MAX_ISSUES,
             "script_issues": len(script_problems) > MAX_ISSUES,
-            "extension_commands": len(unverified | external) > MAX_ISSUES,
+            "extension_commands": len(extensions) > MAX_ISSUES,
             "parse_problems": problem_count[0] > len(problems),
         },
         "resolved_menu_references": resolved,
         "missing_custom_actions": [
             {"file": f, "command": a} for f, a in sorted(missing)[:MAX_ISSUES]
         ],
-        "unverified_extension_commands": sorted(unverified | external)[:MAX_ISSUES],
+        "unverified_extension_commands": sorted(extensions)[:MAX_ISSUES],
         "script_registration_issues": [
             {"command": a, "reason": why} for a, why in sorted(script_problems)[:MAX_ISSUES]
         ],

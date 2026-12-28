@@ -36,6 +36,16 @@ class ApplyTests(unittest.TestCase):
     def rollback(self):
         return rollback_preferences(self.recovery, self.target, opt_in=True, reaper_closed=True)
 
+    def test_lock_cleanup_failure_reports_completed_change(self):
+        lock = self.target.with_name('reaper.ini.timecapsule-lock')
+        for operation in (self.apply, self.rollback):
+            with patch.object(Path, 'unlink', side_effect=PermissionError):
+                result = operation()
+            self.assertEqual(result['cleanup_warnings'], ['lock-not-removed'])
+            self.assertTrue(lock.exists())
+            lock.unlink()
+        self.assertEqual(self.target.read_bytes(), self.original)
+
     def test_bundle_is_never_a_target(self):
         self.apply()
         before = {p: p.read_bytes() for p in self.recovery.iterdir()}

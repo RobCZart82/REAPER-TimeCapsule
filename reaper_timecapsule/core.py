@@ -324,6 +324,7 @@ def make_backup(source: Path, destination: Path, *, control=None, native_names=F
         with tempfile.TemporaryDirectory(prefix="timecapsule-inventory-") as snapshot_name, \
                 zipfile.ZipFile(staging, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=6, allowZip64=True) as out:
             snapshot = Path(snapshot_name)
+            icon_headers = {}
             for ordinal, item in enumerate(selected):
                 checkpoint(control, "Copying backup", completed, total)
                 p = trusted_resource_file(source, item["path"])
@@ -344,6 +345,9 @@ def make_backup(source: Path, destination: Path, *, control=None, native_names=F
                     before = os.fstat(src.fileno())
                     for block in iter(lambda: src.read(BLOCK_SIZE), b""):
                         checkpoint(control, "Copying backup", completed, total)
+                        if (not bytes_written and item["path"].startswith("Data/toolbar_icons/")
+                                and item["path"].lower().endswith(".png")):
+                            icon_headers[item["path"]] = block[:33]
                         bytes_written += len(block)
                         completed += len(block)
                         if bytes_written > MAX_SINGLE_FILE or bytes_written > item["size"]:
@@ -372,7 +376,7 @@ def make_backup(source: Path, destination: Path, *, control=None, native_names=F
                 "strategy": "clean-migration", "files": manifest_files,
                 "filename_mode": "native-data" if native_names else "portable",
                 "inventory": build_inventory(snapshot, items, control=control,
-                                             archived_sizes={f["path"]: f["size"] for f in manifest_files}),
+                                             archived_icon_headers=icon_headers),
                 "inventory_basis": "archived-resource-bytes",
                 "omitted": [x for x in items if x["policy"] in ("exclude", "regenerate")],
                 "notes": "review items are backed up but never restored into active REAPER resources automatically",

@@ -28,7 +28,7 @@ class ToolbarTests(unittest.TestCase):
     def test_saved_file_presence_is_checked_without_loading_image(self):
         path = self.root / 'Data/toolbar_icons/synthetic.png'
         path.parent.mkdir(parents=True)
-        path.write_bytes(b'synthetic presence fixture, not a valid PNG')
+        path.write_bytes(Path('reaper_timecapsule/assets/timecapsule-32.png').read_bytes())
         result = self.audit('[Floating MIDI toolbar 1]\nicon_0=synthetic.png\nitem_0=41101 Test\n',
                             ['Data/toolbar_icons/synthetic.png'])
         self.assertEqual(result['saved_icons_available'], 1)
