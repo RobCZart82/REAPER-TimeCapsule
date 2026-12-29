@@ -1,6 +1,22 @@
 # REAPER Time Capsule — egységes fejlesztési és kiadási terv
 
-Frissítve: **2026-12-27**. Ellenőrzött main a 1.0.0 kiadáskor: `c495a66b9059f561951ef09fdd880a6bbdb64309`.
+Frissítve **2026-12-28**. Az audit alapja a [#85](https://github.com/RobCZart82/REAPER-TimeCapsule/pull/85) utáni `db17494`.
+A [tesztek](https://github.com/RobCZart82/REAPER-TimeCapsule/actions/runs/52080938271) és a
+[csomagépítések](https://github.com/RobCZart82/REAPER-TimeCapsule/actions/runs/52080938241) ezen a verzión sikerültek.
+A #3 és #4 lezárult. A korábbi nyitott státuszok történeti adatok.
+
+## A #85 utáni javítások
+
+- **A-001** A MIDI-leltár és az audit vegyes írásmóddal is felismeri a gyökérben lévő menü- és regisztrációs fájlokat. A szkriptútvonalak pontos egyezése továbbra is számít.
+- **A-005** Sikeres offline alkalmazás és visszaállítás után a `cleanup_warnings` jelzi a visszamaradt zárolást.
+- **A-002 és A-003** A szkriptnevek összehasonlító indexe egy auditban legfeljebb egyszer épül fel. A külső parancsok egyedi darabszáma 100 részlet felett is teljes.
+- **A-004** A vizsgálat és a mentés a PNG első 33 bájtját ellenőrzi. A képadatok és a megjelenítés ellenőrzése külön próba.
+- **A-006** A kiadási határt és a korábbi ellenőrzőlistát egyeztettük a lezárt fejlesztésekkel.
+
+A helyi Windows Python 3.13 futásban 254 teszt sikerült, 14 kimaradt.
+A következő kézi próbákat az alábbi végrehajtási sorrend 1–3. pontja írja le.
+
+
 Ez az egyetlen végrehajtási terv. A [release readiness](RELEASE_READINESS.md)
 a megvalósított garanciák technikai háttéranyaga; a
 [korábbi audit](AUDIT_REVIEW_2026-10-11.md) történeti bizonyíték, nem párhuzamos feladatlista.
@@ -59,7 +75,7 @@ A csomagok aláíratlanok; a felhasználó elfogadta az aláíratlan stabil publ
 Ezeket ne nyissuk újra reprodukció nélkül. Az összes egyszerű ciklus felsorolása,
 általános encoding-felismerés és teljes build-reprodukálhatóság nincs megvalósítva.
 
-## Legutóbbi repository-felülvizsgálat
+## Történeti repository-felülvizsgálat
 
 A 2026-10-12-i felülvizsgálat a main kódját, CLI/GUI belépési pontokat,
 archiválást/restore-t, auditokat, migrációt/staginget, build/CI konfigurációt és
@@ -125,13 +141,12 @@ zöldsége önmagában nem teszi publikálhatóvá a következő release-t.
 
 ## Kiadási határ
 
-A következő korlátozott béta alapígérete: felmérés, ellenőrzött mentés és
-visszaállítás **új külső mappába**, meglévő cél felülírása nélkül.
-MIDI/ReaPack statikus, read-only audit; konfiguráció kétkulcsos preview és opt-in
-külső staging. Az 1.0.0 végleges hatókörét a kiadásjelölt előtt rögzíteni kell.
+A stabil 1.0.0 után a fejlesztői ág a statikus MIDI toolbar-vizsgálatot és két
+engedélyezett beállítás offline alkalmazását és visszaállítását is támogatja.
+Az utóbbi csak parancssorból, kifejezett jóváhagyással, bezárt REAPER mellett használható.
+A teljes ZIP visszaállításához továbbra is új célmappa kell.
 
-A toolbar/runtime teljesség és aktív konfiguráció-apply nem feltétele egy ezekre
-ígéretet nem tevő bétának. Issue #3/#4 ettől nem zárható le. Signing/notarization,
+Signing/notarization,
 titkosítás, metaadatok teljes megőrzése, ReaPack 2.x/telepítés/szinkronizálás és
 Linux desktop-csomag külön későbbi munka; Linux jelenleg source-only.
 
@@ -145,7 +160,7 @@ Linux desktop-csomag külön későbbi munka; Linux jelenleg source-only.
 | 4 | **Célzott fejlesztés — részben kész** (TC-007/013/016/018, külső #8/#15/#16/#19) | MIDI-gráf, MIDI/ReaPack encoding-diagnosztika és config encoding-provenance kész. Következő: regisztrációformák és hibás/olvashatatlan bemenetek; GUI/CLI limitösszegzés kész. Nagy registry benchmark után döntsünk SQL-optimalizálásról; read-only/deadline/cancel megmarad. Csak reprodukált hibára algoritmusjavítás. |
 | 5 | **1.0.0 dokumentáció és kiadás — kész; következő kiadásnál ismétlendő** (TC-016/022/024) | v1.0.0 2026-10-14-én publikálva. EN/HU README, About, release notes, GPL/runtime notice, platformmanifestek és 7 asset checksum egyeztetve. Upstream licencek rögzítése külön reprodukálhatósági feladat. |
 | 6 | **Következő kiadás fennmaradó validálása — nyitott** | A v1.0.0 CI és csomagolt self-test PASS; célzott Windows valósprofil-teszt PASS, macOS GUI-teszt felhasználói jelentése PASS. Tisztagépes telepítés/első indítás, valódi FAT/exFAT/hálózati kötet, jogosultsági/ENOSPC/megszakítási kör továbbra NOT RUN. Következő kiadás előtt ezekhez kézi bizonyíték vagy támogatási korlátozás szükséges. |
-| 7 | **Külön funkcionális mérföldkövek — nyitott** (TC-012/013/014) | #3: igazolt toolbar/icon formátum és izolált runtime próba. #4: explicit opt-in, teljes ellenőrzött rollback, target fingerprint/conflict, atomic apply/recovery és eldobhatóprofil-tesztek. ReaPack telepítés/elérhetőség külön specifikáció; audit nem állíthat működő telepítést. |
+| 7 | **Funkcionális mérföldkövek** | #3 és #4 lezárva a #81-ben megvalósított körben. Az [elkülönített próba](REAPER_SMOKE_TEST.md) macOS-en futott. Windows alatt ismétlendő. A ReaPack-telepítés külön feladat. |
 
 A 4. lépés fejlesztése folytatható a kézi/platformpróbák mellett. A nyitott
 tétel csak bizonyítékkal lezárható; egy korlát dokumentálása nem funkciómegvalósítás.
@@ -161,35 +176,35 @@ kihagyási összesítést és ismeretlen időpontot ad. A hibás típusokat elut
 A regressziós esetek a `tests/test_config_apply.py` és a
 `tests/test_audit_inventory.py` fájlban találhatók.
 
-1. [ ] **P1 · A helyreállítócsomag védelme** (`config_apply.py`).
+1. [x] **P1 · A helyreállítócsomag védelme** (`config_apply.py`).
    A rollback írás előtt utasítsa el a csomagon belüli célokat. Ellenőrizzük
    a feloldott útvonalat és a fájlazonosságot is. Az `applied.ini` téves
    kiválasztása után minden csomagfájl maradjon bájtpontosan változatlan.
    A valódi tesztcél visszaállítása ezután is sikerüljön, ismétlése ne írjon.
-2. [ ] **P1 · Pontos INI-kulcsok és értékmegőrzés** (`config_migration.py`, `config_apply.py`).
+2. [x] **P1 · Pontos INI-kulcsok és értékmegőrzés** (`config_migration.py`, `config_apply.py`).
    A preview, staging és apply ugyanazzal az ASCII-szabállyal azonosítsa
    a jóváhagyott kulcsokat. A `peakſedges` (U+017F) maradjon kézi ellenőrzésre,
    a `peaksedges` továbbra is legyen felismerhető. Csak az ellenőrzött számérték
    változhat. U+2028 és U+00A0 mellett vizsgáljuk a megőrzést és a bájtpontos rollbacket.
-3. [ ] **P2 · Egységes ZIP-ellenőrzés** (`core.py`).
+3. [x] **P2 · Egységes ZIP-ellenőrzés** (`core.py`).
    A Verify, Preview és Restore közös sémaellenőrzése kezelje az `omitted`
    listát, a bejegyzések `policy` mezőjét és a `created_utc` értéket.
    Hiányzó vagy hibás típusú adatnál mindhárom művelet kövesse ugyanazt
    a verziószabályt. A hibát érthetően jelezze, a támogatott régi ZIP-ek maradjanak olvashatók.
-4. [ ] **P2 · Hibás MIDI-azonosítók** (`midi_validation.py`).
+4. [x] **P2 · Hibás MIDI-azonosítók** (`midi_validation.py`).
    Számkonverzió előtt korlátozzuk a szekció- és parancsazonosítók hosszát.
    Túl hosszú mezőnél a jelentés jelölje a hibás sort és a részleges leltárt.
    A többi érvényes bejegyzés feldolgozása és a mentés folytatódjon.
-5. [ ] **P2 · Toolbar-ikonok a mentési jelentésben** (`inventory.py`, `toolbar_icons.py`).
-   A mentéskor az archivált útvonal és méret alapján ellenőrizzük a PNG jelenlétét.
+5. [x] **P2 · Toolbar-ikonok a mentési jelentésben** (`inventory.py`, `toolbar_icons.py`).
+   A mentéskor az archivált útvonal és PNG-fejléc alapján ellenőrizzük a PNG jelenlétét.
    Az élő vizsgálat tartsa meg a fájl- és linkellenőrzést. Azonos mintán
    vessük össze a Scan és a Backup jelentését ép, üres, hiányzó és linkelt ikonnal.
    A mentett, nem üres ikonra ne érkezzen téves olvasási hiba.
-6. [ ] **P2 · ReaPack-verzió minősítése** (`reapack_profile.py`).
+6. [x] **P2 · ReaPack-verzió minősítése** (`reapack_profile.py`).
    Külön kezeljük a hiányzó, hibás, támogatott és nem támogatott verziót.
    Értelmezhetetlen verziónál az egyébként ép profil is kapjon `partial`
    állapotot és figyelmeztetést. Mind a négy esethez rögzítsük az elvárt eredményt.
-7. [ ] **Regressziós ellenőrzés.** Futtassuk a teljes tesztkészletet macOS,
+7. [x] **Regressziós ellenőrzés.** Futtassuk a teljes tesztkészletet macOS,
    Windows és Linux alatt. Pontonként kapcsoljuk ide a PR-t és a CI eredményét.
    Csak sikeres kötelező ellenőrzések után olvasszunk a main ágba.
 8. [ ] **Integrált tesztbuild.** Az egyesített main ágból készült macOS- és

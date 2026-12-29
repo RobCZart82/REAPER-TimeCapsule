@@ -4,6 +4,7 @@ An absent resource PNG may be supplied by REAPER/theme installation: it is a
 review finding, never proof that the installed toolbar is broken.
 """
 import re
+import zlib
 from pathlib import PureWindowsPath
 
 from .operation import checkpoint
@@ -14,7 +15,14 @@ MIDI_TOOLBAR = re.compile(r'(?:floating midi toolbar [1-9][0-9]*|midi piano roll
 BINDING = re.compile(r'(item|icon)_([0-9]+)\s*=\s*(.*)', re.I)
 
 
-def audit_toolbar_icons(source, menus, saved, *, control=None, archived_sizes=None):
+def valid_png_header(header):
+    """Check the signature, IHDR length, dimensions and CRC without decoding pixels."""
+    return (len(header) == 33 and header[:16] == b'\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR'
+            and all(0 < int.from_bytes(header[i:i+4], 'big') <= 0x7fffffff for i in (16, 20))
+            and zlib.crc32(header[12:29]) == int.from_bytes(header[29:33], 'big'))
+
+
+def audit_toolbar_icons(source, menus, saved, *, control=None, archived_icon_headers=None):
     findings, count, bindings, available = [], 0, 0, 0
     def issue(file, section, index, reason, icon=None):
         nonlocal count
@@ -76,17 +84,18 @@ def audit_toolbar_icons(source, menus, saved, *, control=None, archived_sizes=No
                     issue(filename, name, index, 'not-in-backup-or-provided-by-installation', icon)
                     continue
                 try:
-                    if archived_sizes is None:
-                        size = trusted_resource_file(source, relative).stat().st_size
+                    if archived_icon_headers is None:
+                        with trusted_resource_file(source, relative).open('rb') as stream:
+                            header = stream.read(33)
                     else:
-                        size = archived_sizes.get(relative, 0)
-                    # Presence only; never decode or execute an image/plugin.
-                    if not size:
-                        raise ValueError('empty icon')
+                        header = archived_icon_headers.get(relative, b'')
+                    if not valid_png_header(header):
+                        issue(filename, name, index, 'invalid-png-header', icon)
+                        continue
                     available += 1
                 except (ValueError, OSError):
                     issue(filename, name, index, 'unreadable-or-linked-icon', icon)
     return dict(status='needs-review' if count else 'checked' if bindings else 'not-checked',
                 bindings_checked=bindings, saved_icons_available=available,
                 issue_count=count, issues=findings, truncated=count > len(findings),
-                reason='Static resource-file presence only; installed/theme icons and visual rendering require REAPER validation.')
+                reason='Static PNG header check only; installed/theme icons and visual rendering require REAPER validation.')

@@ -62,6 +62,9 @@ succeed without writing. Later changes, including REAPER rewriting settings on
 exit, stop rollback: preserve those edits and compare the saved original manually.
 There is no force-overwrite option.
 
+After a successful replacement, `cleanup_warnings` lists `lock-not-removed`
+if cleanup failed. Inspect the target and lock before retrying.
+
 A process crash can leave a lock or temporary file. Close REAPER, inspect the
 recovery bundle and target, then remove only the known stale lock/temp. Rollback
 can recover an interrupted apply whose target equals the saved applied bytes.

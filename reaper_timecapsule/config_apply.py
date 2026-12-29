@@ -88,6 +88,7 @@ def _replace(target, expected, replacement):
     # Cooperative exclusion. A crash leaves this marker for manual review.
     fd = os.open(lock, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
     os.close(fd)
+    warnings = []
     temp = None
     try:
         fd, name = tempfile.mkstemp(prefix='.timecapsule-config-', dir=target.parent)
@@ -109,7 +110,8 @@ def _replace(target, expected, replacement):
                 try:
                     leftover.unlink(missing_ok=True)
                 except OSError:
-                    pass
+                    warnings.append("lock-not-removed" if leftover == lock else "temp-not-removed")
+    return warnings
 
 
 def _consent(opt_in, reaper_closed):
@@ -141,8 +143,8 @@ def apply_preferences(archive, target, recovery, *, opt_in=False, reaper_closed=
     before, after = _load_recovery(recovery)
     if before != original or after != updated:
         raise ValueError('Recovery readback failed')
-    _replace(target, original, updated)
-    return dict(applied=True, preferences=len(manifest['selections']),
+    warnings = _replace(target, original, updated)
+    return dict(applied=True, cleanup_warnings=warnings, preferences=len(manifest['selections']),
                 recovery_created=True, reaper_runtime_validated=False)
 
 
@@ -174,8 +176,8 @@ def rollback_preferences(recovery, target, *, opt_in=False, reaper_closed=False)
         raise ValueError('Rollback target must be outside the recovery bundle')
     current = _bytes(target)
     if current == original:
-        return dict(restored=True, already_original=True)
+        return dict(restored=True, already_original=True, cleanup_warnings=[])
     if current != applied:
         raise ValueError('Target changed since apply; preserve edits and recover manually')
-    _replace(target, applied, original)
-    return dict(restored=True, already_original=False)
+    warnings = _replace(target, applied, original)
+    return dict(restored=True, already_original=False, cleanup_warnings=warnings)
